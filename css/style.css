@@ -219,3 +219,120 @@ input[readonly]{background:#f8fafc}.hint{font-size:12px;color:var(--muted);margi
     color: #15803d;
     font-size: 14px;
 }
+
+
+/* =========================================================
+   MIS REQUEST FORM — RESPONSIVE LAYOUT
+   Preserves the existing PHP form fields and behavior.
+   Desktop/tablet: two columns. Mobile: one column.
+   ========================================================= */
+
+#requestForm .section-body {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+    padding: 19px;
+    align-items: start;
+}
+
+#requestForm .section-body > .field {
+    min-width: 0;
+    margin: 0;
+}
+
+/* Description uses the full row in Request Information. */
+#requestForm .section:first-of-type .section-body > .field:nth-child(3) {
+    grid-column: 1 / -1;
+}
+
+/* Keep long hints and uploaded filenames from stretching the layout. */
+#requestForm .field,
+#requestForm .hint,
+#requestForm .file-list {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+#requestForm input,
+#requestForm select,
+#requestForm textarea {
+    max-width: 100%;
+}
+
+/* Tablet: retain two columns with tighter spacing. */
+@media (min-width: 561px) and (max-width: 900px) {
+    .container {
+        width: calc(100% - 36px);
+        margin: 20px auto;
+    }
+
+    #requestForm .section-body {
+        gap: 15px;
+        padding: 17px;
+    }
+
+    .topbar {
+        padding: 16px 20px;
+    }
+}
+
+/* Mobile: stack every field in a single column. */
+@media (max-width: 560px) {
+    #requestForm .section-body {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 16px;
+        padding: 16px;
+    }
+
+    #requestForm .section:first-of-type .section-body > .field:nth-child(3) {
+        grid-column: auto;
+    }
+
+    #requestForm .section-title {
+        padding: 14px 15px;
+        font-size: 15px;
+    }
+
+    #requestForm input,
+    #requestForm select,
+    #requestForm textarea {
+        font-size: 16px; /* Prevents automatic zoom on many mobile browsers. */
+    }
+
+    #requestForm textarea {
+        min-height: 115px;
+    }
+
+    #requestForm .upload-box {
+        padding: 16px 10px;
+    }
+
+    .submit-area {
+        padding: 15px;
+    }
+
+    .submit-btn {
+        min-height: 54px;
+    }
+
+    .success-modal {
+        padding: 12px;
+    }
+
+    .success-modal-content {
+        padding: 26px 18px;
+    }
+
+    .report-number-box {
+        flex-wrap: wrap;
+    }
+
+    .report-number-box input {
+        flex-basis: 100%;
+    }
+
+    .report-number-box button {
+        width: 100%;
+        min-height: 44px;
+    }
+}
