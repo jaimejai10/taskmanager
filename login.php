@@ -8,7 +8,7 @@ if (!empty($_SESSION['user_id'])) {
     $role = strtolower(trim($_SESSION['role'] ?? ''));
 
     if ($role === 'mishead') {
-        header("Location: mis/admin-dashboard.php");
+        header("Location: mis/user-dashboard.php");
         exit;
 
     } elseif ($role === 'misuser') {

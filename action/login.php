@@ -59,7 +59,7 @@ try {
 
     if ($role === 'mishead') {
         $accessRole = 'admin';
-        $redirectPage = "../MIS/Admin-dashboard.php";
+        $redirectPage = "../MIS/user-dashboard.php";
 
     } elseif ($role === 'misuser') {
         $accessRole = 'technician';
