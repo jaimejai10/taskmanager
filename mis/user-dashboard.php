@@ -717,9 +717,15 @@ $portalLabel = 'User Portal';
         }
 
         .user-task-panel table {
-            min-width: 1360px;
-            width: 1360px;
+            min-width: 1460px;
+            width: 1460px;
             table-layout: fixed
+        }
+
+        .user-task-panel thead th:last-child,
+        .user-task-panel tbody td:last-child {
+            width: 260px;
+            min-width: 260px;
         }
 
         .user-task-panel thead th {
@@ -788,7 +794,17 @@ $portalLabel = 'User Portal';
 
         .user-task-panel th:nth-child(9),
         .user-task-panel td:nth-child(9) {
-            width: 260px
+            width: 100px;
+            min-width: 100px;
+            white-space: nowrap;
+            text-align: center
+        }
+
+        .user-task-panel td:nth-child(9) .pill {
+            display: inline-block;
+            font-size: 9px;
+            padding: 4px 7px;
+            white-space: nowrap
         }
 
         .user-task-panel tbody td {
@@ -905,11 +921,12 @@ $portalLabel = 'User Portal';
 
         .actions {
             display: flex;
-            flex-wrap: nowrap;
+            flex-wrap: wrap;
             align-items: center;
-            gap: 5px;
-            white-space: nowrap;
-            min-width: max-content
+            gap: 7px;
+            white-space: normal;
+            width: 100%;
+            min-width: 0
         }
 
         .actions .btn {
@@ -1124,6 +1141,7 @@ $portalLabel = 'User Portal';
                                     <th>Task / Issue</th>
                                     <th>Attachment</th>
                                     <th>Company</th>
+                                    <th>Requested By</th>
                                     <th>Assigned To</th>
                                     <th>Due Date</th>
                                     <th>Status</th>
@@ -1132,7 +1150,7 @@ $portalLabel = 'User Portal';
                             </thead>
                             <tbody id="rows">
                                 <?php if (!$tasks): ?><tr>
-                                        <td colspan="9" class="text-center text-secondary p-4">No tasks found for the selected filters.</td>
+                                        <td colspan="10" class="text-center text-secondary p-4">No tasks found for the selected filters.</td>
                                     </tr><?php endif; ?>
                                 <?php foreach ($tasks as $t): $mine = (int)$t['assigned_user_id'] === $userId;
                                     $sk = strtolower(str_replace(' ', '-', (string)$t['status'])); ?>
@@ -1145,6 +1163,7 @@ $portalLabel = 'User Portal';
                                         <td><?php $attachmentLink = attachmentUrl($t['attachment'] ?? '');
                                             if ($attachmentLink): ?><button type="button" class="attachment-preview-btn" data-attachment-url="<?= h($attachmentLink) ?>" data-attachment-name="<?= h(basename(str_replace('\\\\', '/', (string)$t['attachment']))) ?>"><i class="bi bi-paperclip"></i><span><?= h(basename(str_replace('\\\\', '/', (string)$t['attachment']))) ?></span></button><?php else: ?><span class="text-secondary">No attachment</span><?php endif; ?></td>
                                         <td><?= h($t['company_name'] ?: '—') ?></td>
+                                        <td><?= h($t['requested_by'] ?: '—') ?></td>
                                         <td><?= h($t['assigned_name'] ?: 'Unassigned') ?></td>
                                         <td><?= h($t['due_date'] ?: '—') ?></td>
                                         <td><span class="pill <?= h($sk) ?>"><?= h($t['status']) ?></span></td>

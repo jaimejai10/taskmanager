@@ -335,6 +335,31 @@ if (isset($_GET['ajax'])) {
 .biometric-sync-dot{width:7px;height:7px;border-radius:50%;background:#94a3b8;flex:0 0 7px}
 .biometric-sync-status.ok .biometric-sync-dot{background:#22c55e;box-shadow:0 0 7px rgba(34,197,94,.45)}
 .biometric-sync-status.error .biometric-sync-dot{background:#ef4444}
+
+/* Consistent colors identify each assigned MIS user in the requests table. */
+.assignee-badge {
+    display: inline-flex;
+    align-items: center;
+    max-width: 170px;
+    padding: 5px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.25;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    border: 1px solid currentColor;
+}
+.assignee-unassigned { background: rgba(148, 163, 184, .14); color: #94a3b8; }
+.assignee-color-0 { background: rgba(59, 130, 246, .18); color: #60a5fa; }
+.assignee-color-1 { background: rgba(16, 185, 129, .18); color: #34d399; }
+.assignee-color-2 { background: rgba(245, 158, 11, .18); color: #fbbf24; }
+.assignee-color-3 { background: rgba(168, 85, 247, .18); color: #c084fc; }
+.assignee-color-4 { background: rgba(236, 72, 153, .18); color: #f472b6; }
+.assignee-color-5 { background: rgba(20, 184, 166, .18); color: #2dd4bf; }
+.assignee-color-6 { background: rgba(249, 115, 22, .18); color: #fb923c; }
+.assignee-color-7 { background: rgba(99, 102, 241, .18); color: #818cf8; }
+
 </style>
 </head>
 <body>
@@ -685,6 +710,13 @@ function priorityClass(priority) {
     return "priority-normal";
 }
 
+
+function assigneeClass(userId) {
+    const id = Number(userId);
+    if (!Number.isFinite(id) || id <= 0) return "assignee-unassigned";
+    return "assignee-color-" + (id % 8);
+}
+
 function renderRequests(items) {
     $("requestCount").textContent = items.length;
     if (!items.length) {
@@ -701,7 +733,7 @@ function renderRequests(items) {
             <td><strong>${esc(t.title || "Untitled task")}</strong>
                 <div class="sub">${esc(t.category || "")}</div></td>
             <td>${esc(t.company_name || "—")}</td>
-            <td>${esc(t.assigned_to_name || "Unassigned")}</td>
+            <td><span class="assignee-badge ${assigneeClass(t.assigned_id)}">${esc(t.assigned_to_name || "Unassigned")}</span></td>
             <td><span class="priority-badge ${priorityClass(t.task_priority)}">${esc(t.task_priority || "—")}</span></td>
             <td>${esc(formatShortDate(t.due_date))}</td>
             <td><span class="age-value">${esc(formatAge(t.created_at))}</span></td>

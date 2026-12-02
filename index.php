@@ -110,7 +110,7 @@ $users = get_all_users($conn);
                 <div class="field"><label for="company_id">Company <span class="required">*</span></label>
                     <select name="company_id" id="company_id" required><option value="">Select Company</option>
                     <?php foreach ($companies as $company) { ?>
-                        <option value="<?= htmlspecialchars((string)$company['comp_id'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($company['comp_name'], ENT_QUOTES, 'UTF-8') ?></option>
+                        <option value="<?= htmlspecialchars((string)$company['comp_id'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars(trim((string)($company['comp_short_name'] ?? '')) !== '' ? $company['comp_short_name'] : $company['comp_name'], ENT_QUOTES, 'UTF-8') ?></option>
                     <?php } ?>
                     </select><div class="hint">Select your affiliated company only.</div>
                 </div>
