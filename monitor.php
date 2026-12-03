@@ -93,7 +93,7 @@ function monitorFetch(PDO $conn, string $period): array
         ? "t.priority AS task_priority"
         : "NULL AS task_priority";
 
-    // Latest 10 requests, newest first.
+    // Latest 30 requests, newest first.
     $requests = $conn->query("
         SELECT
             t.task_id,
@@ -125,7 +125,7 @@ function monitorFetch(PDO $conn, string $period): array
             END,
             t.created_at DESC,
             t.task_id DESC
-        LIMIT 10;
+        LIMIT 30;
     ")->fetchAll();
 
     // Open tasks that are overdue or unassigned.
@@ -336,6 +336,52 @@ if (isset($_GET['ajax'])) {
 .biometric-sync-status.ok .biometric-sync-dot{background:#22c55e;box-shadow:0 0 7px rgba(34,197,94,.45)}
 .biometric-sync-status.error .biometric-sync-dot{background:#ef4444}
 
+/* Remove the unused space below Active Tasks and let the panel fit its content. */
+.requests-panel {
+    align-self: start !important;
+    height: fit-content !important;
+    min-height: 0 !important;
+    padding-bottom: 0 !important;
+    margin-bottom: 0 !important;
+    gap: 0 !important;
+}
+
+.requests-panel > .panel-head {
+    margin-bottom: 0 !important;
+    padding-bottom: 10px !important;
+}
+
+.requests-panel > .table-wrap {
+    display: block;
+    flex: 0 0 auto !important;
+    width: 100%;
+    height: auto !important;
+    max-height: 600px;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow-y: auto;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--text-muted, #64748b) transparent;
+}
+
+.requests-panel > .table-wrap table {
+    margin-bottom: 0 !important;
+}
+
+.requests-panel .table-wrap table {
+    width: 100%;
+    min-width: 100%;
+    margin: 0;
+}
+
+.requests-panel .table-wrap thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--panel, #1e293b);
+}
+
 /* Consistent colors identify each assigned MIS user in the requests table. */
 .assignee-badge {
     display: inline-flex;
@@ -428,7 +474,7 @@ if (isset($_GET['ajax'])) {
         <div class="panel-head">
             <div>
                 <h2><span class="panel-icon">📢</span>INCOMING &amp; ACTIVE TASKS</h2>
-                <p>Latest 10 requests (Newest first)</p>
+                <p>Latest 30 requests (Newest first)</p>
             </div>
             <span id="requestCount" class="count">0</span>
         </div>
