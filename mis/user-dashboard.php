@@ -88,6 +88,8 @@ try {
 
     $fields = [
         'report_id' => pick($tc, ['report_id', 'service_report_no']),
+        'category' => pick($tc, ['category']),
+        'priority' => pick($tc, ['priority']),
         'title' => pick($tc, ['title', 'task_title']),
         'description' => pick($tc, ['description', 'problem_details']),
         'created_at' => pick($tc, ['created_at', 'date_requested', 'request_date']),
@@ -717,15 +719,9 @@ $portalLabel = 'User Portal';
         }
 
         .user-task-panel table {
-            min-width: 1460px;
-            width: 1460px;
+            min-width: 1360px;
+            width: 1360px;
             table-layout: fixed
-        }
-
-        .user-task-panel thead th:last-child,
-        .user-task-panel tbody td:last-child {
-            width: 260px;
-            min-width: 260px;
         }
 
         .user-task-panel thead th {
@@ -794,17 +790,7 @@ $portalLabel = 'User Portal';
 
         .user-task-panel th:nth-child(9),
         .user-task-panel td:nth-child(9) {
-            width: 100px;
-            min-width: 100px;
-            white-space: nowrap;
-            text-align: center
-        }
-
-        .user-task-panel td:nth-child(9) .pill {
-            display: inline-block;
-            font-size: 9px;
-            padding: 4px 7px;
-            white-space: nowrap
+            width: 260px
         }
 
         .user-task-panel tbody td {
@@ -921,12 +907,11 @@ $portalLabel = 'User Portal';
 
         .actions {
             display: flex;
-            flex-wrap: wrap;
+            flex-wrap: nowrap;
             align-items: center;
-            gap: 7px;
-            white-space: normal;
-            width: 100%;
-            min-width: 0
+            gap: 5px;
+            white-space: nowrap;
+            min-width: max-content
         }
 
         .actions .btn {
@@ -1016,6 +1001,12 @@ $portalLabel = 'User Portal';
         #updateModal .form-control, #updateModal .form-select { border-radius:10px; padding:11px 12px; }
         #updateModal textarea.form-control { min-height:105px; resize:vertical; }
         #updateModal .update-section-title { font-size:12px; font-weight:800; color:#334155; text-transform:uppercase; letter-spacing:.06em; margin:3px 0 12px; }
+        .task-details-btn { border:0; background:transparent; padding:0; color:#1d4ed8; font:inherit; font-weight:700; text-align:left; cursor:pointer; }
+        .task-details-btn:hover { color:#1e40af; text-decoration:underline; }
+        .task-details-btn:focus-visible { outline:2px solid #2563eb; outline-offset:3px; border-radius:3px; }
+        #taskDetailsModal .detail-card { border:1px solid #e5eaf2; background:#f8fafc; border-radius:10px; padding:12px 14px; height:100%; }
+        #taskDetailsModal .detail-label { display:block; color:#64748b; font-size:10px; font-weight:800; letter-spacing:.06em; margin-bottom:5px; text-transform:uppercase; }
+        #taskDetailsModal .detail-value { color:#1e293b; font-size:13px; white-space:pre-wrap; overflow-wrap:anywhere; }
         #takeTaskModal .modal-body { padding:24px; }
         #takeTaskModal .take-task-warning { display:flex; gap:13px; padding:15px; border:1px solid #fde3b2; background:#fff8e8; border-radius:12px; }
         #takeTaskModal .take-task-warning .bi { font-size:22px; color:#d97706; }
@@ -1141,7 +1132,6 @@ $portalLabel = 'User Portal';
                                     <th>Task / Issue</th>
                                     <th>Attachment</th>
                                     <th>Company</th>
-                                    <th>Requested By</th>
                                     <th>Assigned To</th>
                                     <th>Due Date</th>
                                     <th>Status</th>
@@ -1150,7 +1140,7 @@ $portalLabel = 'User Portal';
                             </thead>
                             <tbody id="rows">
                                 <?php if (!$tasks): ?><tr>
-                                        <td colspan="10" class="text-center text-secondary p-4">No tasks found for the selected filters.</td>
+                                        <td colspan="9" class="text-center text-secondary p-4">No tasks found for the selected filters.</td>
                                     </tr><?php endif; ?>
                                 <?php foreach ($tasks as $t): $mine = (int)$t['assigned_user_id'] === $userId;
                                     $sk = strtolower(str_replace(' ', '-', (string)$t['status'])); ?>
@@ -1158,12 +1148,11 @@ $portalLabel = 'User Portal';
                                         <td class="fw-bold"><?= h($t['report_id'] ?: $t['task_id']) ?></td>
                                         <td><?= h($t['created_at'] ?: '—') ?></td>
                                         <td class="task-issue-cell">
-                                            <div class="taskname"><?= h($t['title'] ?: 'Untitled task') ?><?= $mine ? '<span class="mine-tag">MY TASK</span>' : '' ?></div><small class="text-secondary task-description"><?= h($t['description'] ?: '') ?></small>
+                                            <button type="button" class="taskname task-details-btn" data-task="<?= h(json_encode($t, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_HEX_TAG)) ?>" aria-label="View details for <?= h($t['title'] ?: 'Untitled task') ?>"><?= h($t['title'] ?: 'Untitled task') ?></button><?= $mine ? '<span class="mine-tag">MY TASK</span>' : '' ?><small class="text-secondary task-description d-block"><?= h($t['description'] ?: '') ?></small>
                                         </td>
                                         <td><?php $attachmentLink = attachmentUrl($t['attachment'] ?? '');
                                             if ($attachmentLink): ?><button type="button" class="attachment-preview-btn" data-attachment-url="<?= h($attachmentLink) ?>" data-attachment-name="<?= h(basename(str_replace('\\\\', '/', (string)$t['attachment']))) ?>"><i class="bi bi-paperclip"></i><span><?= h(basename(str_replace('\\\\', '/', (string)$t['attachment']))) ?></span></button><?php else: ?><span class="text-secondary">No attachment</span><?php endif; ?></td>
                                         <td><?= h($t['company_name'] ?: '—') ?></td>
-                                        <td><?= h($t['requested_by'] ?: '—') ?></td>
                                         <td><?= h($t['assigned_name'] ?: 'Unassigned') ?></td>
                                         <td><?= h($t['due_date'] ?: '—') ?></td>
                                         <td><span class="pill <?= h($sk) ?>"><?= h($t['status']) ?></span></td>
@@ -1217,6 +1206,39 @@ $portalLabel = 'User Portal';
 
     <?php require __DIR__ . '/update-task-modal.php'; // Update Task modal separated for cleaner dashboard code 
     ?>
+
+    <div class="modal fade" id="taskDetailsModal" tabindex="-1" aria-labelledby="taskDetailsModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div><h5 class="modal-title" id="taskDetailsModalLabel"><i class="bi bi-card-text me-2"></i>Request Details</h5><small id="detailReportNo" class="text-white-50"></small></div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-8"><div class="detail-card"><span class="detail-label">Request Title</span><div class="detail-value fw-bold" id="detailTitle">—</div></div></div>
+                        <div class="col-md-4"><div class="detail-card"><span class="detail-label">Status</span><div class="detail-value" id="detailStatus">—</div></div></div>
+                        <div class="col-md-6"><div class="detail-card"><span class="detail-label">Category</span><div class="detail-value" id="detailCategory">—</div></div></div>
+                        <div class="col-md-6"><div class="detail-card"><span class="detail-label">Priority</span><div class="detail-value" id="detailPriority">—</div></div></div>
+                        <div class="col-md-6"><div class="detail-card"><span class="detail-label">Company</span><div class="detail-value" id="detailCompany">—</div></div></div>
+                        <div class="col-md-6"><div class="detail-card"><span class="detail-label">Assigned To</span><div class="detail-value" id="detailAssigned">—</div></div></div>
+                        <div class="col-md-6"><div class="detail-card"><span class="detail-label">Date Requested</span><div class="detail-value" id="detailCreated">—</div></div></div>
+                        <div class="col-md-6"><div class="detail-card"><span class="detail-label">Due Date</span><div class="detail-value" id="detailDue">—</div></div></div>
+                        <div class="col-md-6"><div class="detail-card"><span class="detail-label">Requested By</span><div class="detail-value" id="detailRequester">—</div></div></div>
+                        <div class="col-md-6"><div class="detail-card"><span class="detail-label">Requester Contact</span><div class="detail-value" id="detailRequesterNo">—</div></div></div>
+                    </div>
+                    <div class="detail-card mb-3"><span class="detail-label">Description / Problem Details</span><div class="detail-value" id="detailDescription">—</div></div>
+                    <div class="row g-3">
+                        <div class="col-md-6"><div class="detail-card"><span class="detail-label">Diagnosis</span><div class="detail-value" id="detailDiagnosis">—</div></div></div>
+                        <div class="col-md-6"><div class="detail-card"><span class="detail-label">Action Taken</span><div class="detail-value" id="detailActionTaken">—</div></div></div>
+                        <div class="col-12"><div class="detail-card"><span class="detail-label">Recommendation / Reason</span><div class="detail-value" id="detailRecommendation">—</div></div></div>
+                        <div class="col-12"><div class="detail-card"><span class="detail-label">Attachment</span><div class="detail-value" id="detailAttachment">No attachment</div></div></div>
+                    </div>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close</button></div>
+            </div>
+        </div>
+    </div>
 
     <div class="modal fade" id="attachmentModal" tabindex="-1" aria-labelledby="attachmentModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
@@ -1298,6 +1320,7 @@ $portalLabel = 'User Portal';
             reassignModal = new bootstrap.Modal('#reassignModal'),
             toast = new bootstrap.Toast('#toast');
 
+        const taskDetailsModal = new bootstrap.Modal('#taskDetailsModal');
         const attachmentModal = new bootstrap.Modal('#attachmentModal');
         const deleteTaskModal = new bootstrap.Modal('#deleteTaskModal');
         let selectedDeleteTaskId = null;
@@ -1319,12 +1342,62 @@ $portalLabel = 'User Portal';
             document.getElementById('toastText').textContent = t;
             toast.show();
         }
+        document.querySelectorAll('.task-details-btn').forEach(button => button.addEventListener('click', () => {
+            const t = JSON.parse(button.dataset.task);
+            const setDetail = (id, value) => {
+                document.getElementById(id).textContent = (value === null || value === undefined || String(value).trim() === '') ? '—' : String(value);
+            };
+            setDetail('detailReportNo', 'Report No. ' + (t.report_id || t.task_id));
+            setDetail('detailTitle', t.title || 'Untitled task');
+            setDetail('detailStatus', t.status);
+            setDetail('detailCategory', t.category);
+            setDetail('detailPriority', t.priority);
+            setDetail('detailCompany', t.company_name);
+            setDetail('detailAssigned', t.assigned_name || 'Unassigned');
+            setDetail('detailCreated', t.created_at);
+            setDetail('detailDue', t.due_date);
+            setDetail('detailRequester', t.requested_by);
+            setDetail('detailRequesterNo', t.requester_no);
+            setDetail('detailDescription', t.description);
+            setDetail('detailDiagnosis', t.diagnosis);
+            setDetail('detailActionTaken', t.action_taken);
+            setDetail('detailRecommendation', t.recommendation || t.remarks);
+            const attachment = document.getElementById('detailAttachment');
+            const attachmentUrl = t.attachment ? ('' + t.attachment) : '';
+            attachment.textContent = attachmentUrl ? attachmentUrl.split(/[\\/]/).pop() : 'No attachment';
+            taskDetailsModal.show();
+        }));
+
         document.querySelectorAll('.update-btn:not(:disabled)').forEach(b => b.addEventListener('click', () => {
             const t = JSON.parse(b.dataset.task);
             document.getElementById('taskId').value = t.task_id;
             document.getElementById('modalReport').textContent = 'Report No. ' + (t.report_id || t.task_id);
             document.getElementById('modalTitle').textContent = t.title || 'Untitled task';
             document.getElementById('modalCompany').textContent = t.company_name || '—';
+
+            // Populate the read-only task information inside the Update Task modal.
+            const setUpdateDetail = (id, value) => {
+                const element = document.getElementById(id);
+                if (!element) return;
+                element.textContent = (value === null || value === undefined || String(value).trim() === '')
+                    ? '—'
+                    : String(value);
+            };
+            setUpdateDetail('updateDetailStatus', t.status);
+            setUpdateDetail('updateDetailCategory', t.category);
+            setUpdateDetail('updateDetailPriority', t.priority);
+            setUpdateDetail('updateDetailAssigned', t.assigned_name || 'Unassigned');
+            setUpdateDetail('updateDetailRequester', t.requested_by);
+            setUpdateDetail('updateDetailRequesterNo', t.requester_no);
+            setUpdateDetail('updateDetailCreated', t.created_at);
+            setUpdateDetail('updateDetailDue', t.due_date);
+            setUpdateDetail('updateDetailDescription', t.description);
+            setUpdateDetail('updateDetailDiagnosis', t.diagnosis);
+            setUpdateDetail('updateDetailActionTaken', t.action_taken);
+            setUpdateDetail('updateDetailRecommendation', t.recommendation || t.remarks);
+            const updateAttachment = t.attachment ? String(t.attachment).split(/[\\/]/).pop() : 'No attachment';
+            setUpdateDetail('updateDetailAttachment', updateAttachment);
+
             const statusSelect = document.getElementById('modalStatus');
             statusSelect.innerHTML = '';
             const choices = (String(t.status || '').toLowerCase() === 'in progress') ? ['Complete', 'Incomplete', 'On Hold'] : ['In Progress'];
