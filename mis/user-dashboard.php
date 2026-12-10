@@ -421,7 +421,7 @@ try {
 
     if ($searchTerm !== '') {
         $searchParts = [];
-        foreach (['report_id' => $fields['report_id'], 'title' => $fields['title'], 'description' => $fields['description']] as $alias => $column) {
+        foreach (['report_id' => $fields['report_id'], 'title' => $fields['title'], 'description' => $fields['description'], 'requested_by' => $fields['requested_by']] as $alias => $column) {
             if ($column) {
                 $searchParts[] = "t.`$column` LIKE ?";
                 $filterParams[] = '%' . $searchTerm . '%';
@@ -719,8 +719,8 @@ $portalLabel = 'User Portal';
         }
 
         .user-task-panel table {
-            min-width: 1360px;
-            width: 1360px;
+            min-width: 1480px;
+            width: 1480px;
             table-layout: fixed
         }
 
@@ -1132,6 +1132,7 @@ $portalLabel = 'User Portal';
                                     <th>Task / Issue</th>
                                     <th>Attachment</th>
                                     <th>Company</th>
+                                    <th>Requested By</th>
                                     <th>Assigned To</th>
                                     <th>Due Date</th>
                                     <th>Status</th>
@@ -1140,7 +1141,7 @@ $portalLabel = 'User Portal';
                             </thead>
                             <tbody id="rows">
                                 <?php if (!$tasks): ?><tr>
-                                        <td colspan="9" class="text-center text-secondary p-4">No tasks found for the selected filters.</td>
+                                        <td colspan="10" class="text-center text-secondary p-4">No tasks found for the selected filters.</td>
                                     </tr><?php endif; ?>
                                 <?php foreach ($tasks as $t): $mine = (int)$t['assigned_user_id'] === $userId;
                                     $sk = strtolower(str_replace(' ', '-', (string)$t['status'])); ?>
@@ -1153,6 +1154,7 @@ $portalLabel = 'User Portal';
                                         <td><?php $attachmentLink = attachmentUrl($t['attachment'] ?? '');
                                             if ($attachmentLink): ?><button type="button" class="attachment-preview-btn" data-attachment-url="<?= h($attachmentLink) ?>" data-attachment-name="<?= h(basename(str_replace('\\\\', '/', (string)$t['attachment']))) ?>"><i class="bi bi-paperclip"></i><span><?= h(basename(str_replace('\\\\', '/', (string)$t['attachment']))) ?></span></button><?php else: ?><span class="text-secondary">No attachment</span><?php endif; ?></td>
                                         <td><?= h($t['company_name'] ?: '—') ?></td>
+                                        <td><?= h($t['requested_by'] ?: '—') ?></td>
                                         <td><?= h($t['assigned_name'] ?: 'Unassigned') ?></td>
                                         <td><?= h($t['due_date'] ?: '—') ?></td>
                                         <td><span class="pill <?= h($sk) ?>"><?= h($t['status']) ?></span></td>
