@@ -5,8 +5,6 @@ $portalLabel = $portalLabel ?? 'User Portal';
 $navBase = $navBase ?? '';
 
 $adminLinks = [
- ['key'=>'asset-inventory','label'=>'IT Asset Inventory','icon'=>'▣','href'=>'asset-inventory.php'],
- ['key'=>'shared-equipment-issuance','label'=>'Equipment Issuance','icon'=>'▣','href'=>'shared-equipment-issuance.php'],
  ['key'=>'dashboard','label'=>'Dashboard','icon'=>'▦','href'=>'admin-dashboard.php'],
  ['key'=>'requests','label'=>'IT Requests','icon'=>'▤','href'=>'admin-requests.php'],
  ['section'=>'TASK MANAGEMENT'],
@@ -18,11 +16,14 @@ $adminLinks = [
  ['key'=>'associates','label'=>'IT Associates','icon'=>'♙','href'=>'admin-associates.php']
 ];
 $userLinks = [
- ['key'=>'asset-inventory','label'=>'IT Asset Inventory','icon'=>'▣','href'=>'asset-inventory.php'],
- ['key'=>'shared-equipment-issuance','label'=>'Equipment Issuance','icon'=>'▣','href'=>'shared-equipment-issuance.php'],
  ['key'=>'dashboard','label'=>'Dashboard','icon'=>'▦','href'=>'user-dashboard.php'],
  ['key'=>'mine','label'=>'My Tasks','icon'=>'☑','href'=>'#taskGrid','view'=>'mine'],
  ['key'=>'all','label'=>'All Tasks','icon'=>'▤','href'=>'#taskGrid','view'=>'all'],
+ ['section'=>'SHARED SERVICES'],
+ ['key'=>'shared-equipment-issuance','label'=>'Equipment Issuance','icon'=>'▣','href'=>'shared-equipment-issuance.php'],
+ ['key'=>'monitoring','label'=>'Monitoring','icon'=>'◷','href'=>'../monitor.php'],
+ ['section'=>'REPORTS'],
+ ['key'=>'monthly-report','label'=>'Monthly MIS Report','icon'=>'▥','href'=>'mis-monthly-report.php'],
  ['key'=>'leave','label'=>'File a Leave','icon'=>'▣','href'=>'#leaveRequestModal','modal'=>'leaveRequestModal']
 ];
 $navLinks = $layoutRole === 'admin' ? $adminLinks : $userLinks;

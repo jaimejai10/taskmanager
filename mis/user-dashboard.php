@@ -112,6 +112,16 @@ try {
     }
     $from = " FROM tasks t LEFT JOIN users u ON u.`$uidCol` = t.`$assignCol` $joinCompany";
 
+    // Lightweight polling endpoint: lets every MIS dashboard detect newly
+    // inserted tasks without reloading the page on every polling request.
+    if (($_GET['ajax'] ?? '') === 'incoming_check') {
+        $latestTaskId = (int)$conn->query("SELECT COALESCE(MAX(task_id), 0) FROM tasks")->fetchColumn();
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+        echo json_encode(['ok' => true, 'latest_task_id' => $latestTaskId]);
+        exit;
+    }
+
     // Handle updates and reassignment through POST.
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $taskId = (int)($_POST['task_id'] ?? 0);
@@ -540,6 +550,8 @@ try {
         LIMIT $perPage OFFSET $offset");
     $q->execute(array_merge($filterParams, [$userId]));
     $tasks = $q->fetchAll();
+    // Baseline ID for incoming-task polling in the browser.
+    $latestTaskId = (int)$conn->query("SELECT COALESCE(MAX(task_id), 0) FROM tasks")->fetchColumn();
 
     $userSql = "SELECT `$uidCol` AS user_id, `$unameCol` AS full_name FROM users";
     if ($roleCol) $userSql .= " WHERE LOWER(`$roleCol`) IN ('misuser','mishead')";
@@ -715,13 +727,16 @@ $portalLabel = 'User Portal';
         }
 
         .user-task-panel .table-responsive {
-            overflow: auto
+            width: 100%;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
         }
 
         .user-task-panel table {
-            min-width: 1480px;
-            width: 1480px;
-            table-layout: fixed
+            width: 100%;
+            min-width: 1180px;
+            table-layout: fixed;
+            margin-bottom: 0;
         }
 
         .user-task-panel thead th {
@@ -748,50 +763,37 @@ $portalLabel = 'User Portal';
             background: #f4f8ff
         }
 
+        /* Balanced column widths: the table fills the panel on desktop and
+           keeps a controlled horizontal scroll on smaller screens. */
         .user-task-panel th:nth-child(1),
-        .user-task-panel td:nth-child(1) {
-            width: 105px
-        }
+        .user-task-panel td:nth-child(1) { width: 8%; }
 
         .user-task-panel th:nth-child(2),
-        .user-task-panel td:nth-child(2) {
-            width: 125px
-        }
+        .user-task-panel td:nth-child(2) { width: 9%; }
 
         .user-task-panel th:nth-child(3),
-        .user-task-panel td:nth-child(3) {
-            width: 210px
-        }
+        .user-task-panel td:nth-child(3) { width: 17%; }
 
         .user-task-panel th:nth-child(4),
-        .user-task-panel td:nth-child(4) {
-            width: 135px
-        }
+        .user-task-panel td:nth-child(4) { width: 9%; }
 
         .user-task-panel th:nth-child(5),
-        .user-task-panel td:nth-child(5) {
-            width: 155px
-        }
+        .user-task-panel td:nth-child(5) { width: 10%; }
 
         .user-task-panel th:nth-child(6),
-        .user-task-panel td:nth-child(6) {
-            width: 155px
-        }
+        .user-task-panel td:nth-child(6) { width: 10%; }
 
         .user-task-panel th:nth-child(7),
-        .user-task-panel td:nth-child(7) {
-            width: 110px
-        }
+        .user-task-panel td:nth-child(7) { width: 9%; }
 
         .user-task-panel th:nth-child(8),
-        .user-task-panel td:nth-child(8) {
-            width: 105px
-        }
+        .user-task-panel td:nth-child(8) { width: 8%; }
 
         .user-task-panel th:nth-child(9),
-        .user-task-panel td:nth-child(9) {
-            width: 260px
-        }
+        .user-task-panel td:nth-child(9) { width: 8%; }
+
+        .user-task-panel th:nth-child(10),
+        .user-task-panel td:nth-child(10) { width: 12%; }
 
         .user-task-panel tbody td {
             overflow-wrap: anywhere
@@ -907,16 +909,18 @@ $portalLabel = 'User Portal';
 
         .actions {
             display: flex;
-            flex-wrap: nowrap;
+            flex-wrap: wrap;
             align-items: center;
-            gap: 5px;
-            white-space: nowrap;
-            min-width: max-content
+            gap: 4px;
+            white-space: normal;
+            min-width: 0;
         }
 
         .actions .btn {
-            flex: 0 0 auto;
-            white-space: nowrap
+            flex: 0 1 auto;
+            white-space: nowrap;
+            padding: 4px 6px;
+            font-size: 10px;
         }
 
         .user-task-panel .delete-btn {
@@ -1105,6 +1109,9 @@ $portalLabel = 'User Portal';
                             <h3><i class="bi bi-kanban me-2 text-primary"></i>All Tasks</h3>
                             <p>Your assigned tasks appear first. Accept any Pending task to assign it to yourself before updating it.</p>
                         </div><span class="badge text-bg-light"><?= number_format($totalRecords) ?> records</span>
+                    </div>
+                    <div id="incomingTaskNotice" class="alert alert-info d-none mx-3 mt-3 mb-0" role="status" aria-live="polite">
+                        <i class="bi bi-bell-fill me-2"></i><strong>New task detected.</strong> Refreshing the task list...
                     </div>
                     <form class="user-filters" id="filterForm" method="get" action="">
                         <input type="hidden" name="page" value="1">
@@ -1323,6 +1330,41 @@ $portalLabel = 'User Portal';
             toast = new bootstrap.Toast('#toast');
 
         const taskDetailsModal = new bootstrap.Modal('#taskDetailsModal');
+
+        // Check for new task records every 15 seconds. The dashboard lists
+        // the shared MIS task queue, so a newly created task is announced to
+        // all users who can access this dashboard. Existing filters are kept
+        // when the page reloads.
+        let knownLatestTaskId = <?= (int)$latestTaskId ?>;
+        let incomingReloadStarted = false;
+        async function checkIncomingTasks() {
+            if (incomingReloadStarted || document.visibilityState === 'hidden') return;
+            try {
+                const checkUrl = new URL(location.href);
+                checkUrl.searchParams.set('ajax', 'incoming_check');
+                checkUrl.searchParams.set('_', String(Date.now()));
+                const response = await fetch(checkUrl.toString(), {
+                    method: 'GET',
+                    cache: 'no-store',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                });
+                if (!response.ok) return;
+                const result = await response.json();
+                const latest = Number(result.latest_task_id || 0);
+                if (result.ok && latest > knownLatestTaskId) {
+                    incomingReloadStarted = true;
+                    const notice = document.getElementById('incomingTaskNotice');
+                    if (notice) notice.classList.remove('d-none');
+                    setTimeout(() => location.reload(), 1200);
+                }
+            } catch (error) {
+                // A temporary network issue should not interrupt dashboard use.
+            }
+        }
+        window.setInterval(checkIncomingTasks, 15000);
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') checkIncomingTasks();
+        });
         const attachmentModal = new bootstrap.Modal('#attachmentModal');
         const deleteTaskModal = new bootstrap.Modal('#deleteTaskModal');
         let selectedDeleteTaskId = null;
