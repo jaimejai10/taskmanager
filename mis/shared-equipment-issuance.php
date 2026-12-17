@@ -61,9 +61,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $itemRemarks = $_POST['item_remarks'] ?? [];
             $serials = $_POST['serial_no'] ?? [];
             $prices = $_POST['unit_price'] ?? [];
+            $quantities = $_POST['quantity'] ?? [];
 
             $items = [];
-            $rowCount = max(count($descriptions), count($serials), count($suppliers), count($units), count($models), count($brands), count($itemRemarks), count($prices));
+            $rowCount = max(count($descriptions), count($serials), count($suppliers), count($units), count($models), count($brands), count($itemRemarks), count($prices), count($quantities));
             for ($i = 0; $i < $rowCount; $i++) {
                 $item = [
                     'description' => trim($descriptions[$i] ?? ''),
@@ -73,14 +74,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'model' => trim($models[$i] ?? ''),
                     'brand' => trim($brands[$i] ?? ''),
                     'item_remarks' => trim($itemRemarks[$i] ?? ''),
+                    'quantity' => trim($quantities[$i] ?? '1'),
                     'unit_price' => trim($prices[$i] ?? '')
                 ];
-                if (implode('', $item) !== '') {
+                $hasItemData = $item['description'] !== '' || $item['supplier_seller'] !== '' ||
+                    $item['serial_no'] !== '' || $item['unit'] !== '' || $item['model'] !== '' ||
+                    $item['brand'] !== '' || $item['item_remarks'] !== '' || $item['unit_price'] !== '';
+                if ($hasItemData) {
+                    $quantityValue = filter_var($item['quantity'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+                    if ($quantityValue === false) {
+                        $error = 'Quantity must be a whole number greater than zero for every equipment item.';
+                        break;
+                    }
+                    $item['quantity'] = $quantityValue;
+                    if ($item['unit_price'] !== '' && (!is_numeric($item['unit_price']) || (float)$item['unit_price'] < 0)) {
+                        $error = 'Unit Price must be a valid amount equal to or greater than zero.';
+                        break;
+                    }
                     $items[] = $item;
                 }
             }
 
-            if (!$items) {
+            if ($error !== '') {
+                // Keep the form from saving invalid item quantities or prices.
+            } elseif (!$items) {
                 $error = 'Please enter at least one equipment item.';
             } else {
                 try {
@@ -100,8 +117,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $issuanceId = (int)$conn->lastInsertId();
 
                     $line = $conn->prepare("INSERT INTO shared_equipment_issuance_items
-                        (issuance_id, description, supplier_seller, serial_no, unit, model, brand, item_remarks, unit_price, item_order)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+                        (issuance_id, description, supplier_seller, serial_no, unit, model, brand, item_remarks, quantity, unit_price, item_order)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
                     $tagUpdate = $conn->prepare("UPDATE shared_equipment_issuance_items SET tag_no = ? WHERE item_id = ?");
                     foreach ($items as $index => $item) {
                         $line->execute([
@@ -113,6 +130,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             $item['model'] ?: null,
                             $item['brand'] ?: null,
                             $item['item_remarks'] ?: null,
+                            $item['quantity'],
                             $item['unit_price'] !== '' ? $item['unit_price'] : null,
                             $index + 1
                         ]);
@@ -134,7 +152,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 // Load the latest 300 records once. Search and company filtering happen live in the browser.
 $sql = "SELECT h.*, c.comp_short_name, c.comp_name, COUNT(i.item_id) AS item_count,
-        COALESCE(SUM(i.unit_price),0) AS total_value
+        COALESCE(SUM(COALESCE(i.quantity,1) * COALESCE(i.unit_price,0)),0) AS total_value
         FROM shared_equipment_issuances h
         LEFT JOIN companies c ON c.comp_id = h.comp_id
         LEFT JOIN shared_equipment_issuance_items i ON i.issuance_id = h.issuance_id
@@ -225,7 +243,7 @@ $portalLabel = 'MIS Helpdesk';
  <div class="d-flex justify-content-between align-items-center mb-2"><strong class="small">Equipment Items</strong><button type="button" class="btn btn-outline-primary btn-sm" id="addItem"><i class="bi bi-plus"></i> Add Item</button></div>
  <div class="table-responsive border rounded">
  <table class="table table-sm align-middle item-table mb-0">
- <thead><tr><th>#</th><th>Tag ID (Auto)</th><th>Description</th><th>Brand</th><th>Model</th><th>Supplier / Seller</th><th>Serial No.</th><th>Unit</th><th>Unit Price</th><th>Remarks</th><th></th></tr></thead>
+ <thead><tr><th>#</th><th>Tag ID (Auto)</th><th>Description</th><th>Brand</th><th>Model</th><th>Supplier / Seller</th><th>Serial No.</th><th>Unit</th><th>Qty</th><th>Unit Price</th><th>Amount</th><th>Remarks</th><th></th></tr></thead>
  <tbody id="itemRows">
  <tr>
   <td class="row-number">1</td>
@@ -236,11 +254,14 @@ $portalLabel = 'MIS Helpdesk';
   <td><input class="form-control form-control-sm" name="supplier_seller[]"></td>
   <td><input class="form-control form-control-sm" name="serial_no[]"></td>
   <td><input class="form-control form-control-sm" name="unit[]" placeholder="PC / Set"></td>
-  <td><input class="form-control form-control-sm" type="number" step="0.01" min="0" name="unit_price[]"></td>
+  <td><input class="form-control form-control-sm quantity-input" type="number" min="1" step="1" name="quantity[]" value="1"></td>
+  <td><input class="form-control form-control-sm unit-price-input" type="number" step="0.01" min="0" name="unit_price[]" placeholder="0.00"></td>
+  <td class="text-end fw-semibold item-amount">0.00</td>
   <td><textarea class="form-control form-control-sm" name="item_remarks[]" rows="2"></textarea></td>
   <td><button type="button" class="btn btn-outline-danger btn-sm remove-row" title="Remove item"><i class="bi bi-trash"></i></button></td>
  </tr>
  </tbody></table></div>
+ <div class="d-flex justify-content-end align-items-center gap-3 mt-3"><div class="text-end"><div class="small text-secondary">Grand Total</div><div class="fs-5 fw-bold text-primary" id="grandTotal">₱0.00</div></div></div>
  <div class="d-flex justify-content-end gap-2 mt-3"><button type="reset" class="btn btn-light btn-sm">Clear</button><button class="btn btn-primary btn-sm"><i class="bi bi-save me-1"></i> Save Issuance</button></div>
  </form>
 </section>
@@ -248,7 +269,7 @@ $portalLabel = 'MIS Helpdesk';
 <section class="panel">
  <div class="panel-head d-flex justify-content-between align-items-center flex-wrap gap-2"><div><strong>Issuance Records</strong><div class="small text-secondary">Latest 300 transactions</div></div>
  <div class="d-flex gap-2 flex-wrap"><input type="search" id="recordSearch" class="form-control form-control-sm" placeholder="Search records as you type..." autocomplete="off" style="width:250px"><select id="companyFilter" class="form-select form-select-sm" style="width:180px"><option value="0">All companies</option><?php foreach($companies as $c): ?><option value="<?= (int)$c['comp_id'] ?>"><?= h($c['comp_short_name'] ?: $c['comp_name']) ?></option><?php endforeach; ?></select><button type="button" id="clearRecordFilters" class="btn btn-outline-secondary btn-sm">Clear</button></div></div>
- <div class="table-responsive"><table class="table table-hover records-table mb-0"><thead><tr><th>Company</th><th>Ref. No.</th><th>Issuance Date</th><th>Requester</th><th>Purpose</th><th>Items</th><th>Total Unit Price</th><th>Released By</th></tr></thead><tbody id="issuanceRecordsBody">
+ <div class="table-responsive"><table class="table table-hover records-table mb-0"><thead><tr><th>Company</th><th>Ref. No.</th><th>Issuance Date</th><th>Requester</th><th>Purpose</th><th>Items</th><th>Total Amount</th><th>Released By</th></tr></thead><tbody id="issuanceRecordsBody">
  <?php if (!$records): ?><tr class="no-records-row"><td colspan="8" class="text-center text-secondary p-4">No issuance records found.</td></tr><?php endif; ?>
  <?php foreach($records as $r):
   $recordPayload = [
@@ -264,7 +285,7 @@ $portalLabel = 'MIS Helpdesk';
      'tag_no' => $item['tag_no'] ?? '', 'description' => $item['description'] ?? '',
      'brand' => $item['brand'] ?? '', 'model' => $item['model'] ?? '',
      'supplier_seller' => $item['supplier_seller'] ?? '', 'serial_no' => $item['serial_no'] ?? '',
-     'unit' => $item['unit'] ?? '', 'unit_price' => $item['unit_price'] ?? '',
+     'unit' => $item['unit'] ?? '', 'quantity' => $item['quantity'] ?? 1, 'unit_price' => $item['unit_price'] ?? '',
      'item_remarks' => $item['item_remarks'] ?? ''
     ];
    }, $recordDetails[(int)$r['issuance_id']] ?? [])
@@ -296,7 +317,7 @@ $portalLabel = 'MIS Helpdesk';
     <div class="d-flex justify-content-between align-items-center mb-2"><h6 class="fw-bold mb-0">Equipment Items</h6><span class="badge text-bg-light" id="detailItemCount"></span></div>
     <div class="table-responsive border rounded">
      <table class="table table-sm table-striped align-middle mb-0">
-      <thead class="table-light"><tr><th>Tag ID</th><th>Description</th><th>Brand</th><th>Model</th><th>Supplier / Seller</th><th>Serial No.</th><th>Unit</th><th class="text-end">Unit Price</th><th>Remarks</th></tr></thead>
+      <thead class="table-light"><tr><th>Tag ID</th><th>Description</th><th>Brand</th><th>Model</th><th>Supplier / Seller</th><th>Serial No.</th><th>Unit</th><th class="text-end">Qty</th><th class="text-end">Unit Price</th><th class="text-end">Amount</th><th>Remarks</th></tr></thead>
       <tbody id="detailItems"></tbody>
      </table>
     </div>
@@ -347,16 +368,25 @@ $portalLabel = 'MIS Helpdesk';
   itemCount.textContent = items.length + (items.length === 1 ? ' item' : ' items');
   if (!items.length) {
    const tr = document.createElement('tr'); const td = document.createElement('td');
-   td.colSpan = 9; td.className = 'text-center text-secondary p-3'; td.textContent = 'No equipment item details found.';
+   td.colSpan = 11; td.className = 'text-center text-secondary p-3'; td.textContent = 'No equipment item details found.';
    tr.appendChild(td); itemsBody.appendChild(tr);
   }
   items.forEach(item => {
    const tr = document.createElement('tr');
+   const quantity = Math.max(1, parseInt(item.quantity || 1, 10));
+   const unitPrice = Number(item.unit_price || 0);
+   const amount = quantity * unitPrice;
    [item.tag_no, item.description, item.brand, item.model, item.supplier_seller, item.serial_no, item.unit,
-    item.unit_price === '' || item.unit_price === null ? '—' : Number(item.unit_price).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}), item.item_remarks]
-    .forEach((value, index) => { const td = document.createElement('td'); td.textContent = escapeText(value); if(index === 7) td.className = 'text-end'; tr.appendChild(td); });
+    quantity.toLocaleString(), unitPrice.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}),
+    amount.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}), item.item_remarks]
+    .forEach((value, index) => { const td = document.createElement('td'); td.textContent = escapeText(value); if(index >= 7 && index <= 9) td.className = 'text-end'; tr.appendChild(td); });
    itemsBody.appendChild(tr);
   });
+  const recordTotal = items.reduce((sum, item) => sum + (Math.max(1, parseInt(item.quantity || 1, 10)) * Number(item.unit_price || 0)), 0);
+  const totalRow = document.createElement('tr');
+  const totalLabel = document.createElement('td'); totalLabel.colSpan = 9; totalLabel.className = 'text-end fw-bold'; totalLabel.textContent = 'Grand Total';
+  const totalValue = document.createElement('td'); totalValue.colSpan = 2; totalValue.className = 'text-end fw-bold'; totalValue.textContent = recordTotal.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+  totalRow.append(totalLabel, totalValue); itemsBody.appendChild(totalRow);
   bootstrap.Modal.getOrCreateInstance(modal).show();
  }
  document.querySelectorAll('.issuance-record-row').forEach(row => {
@@ -401,10 +431,23 @@ $portalLabel = 'MIS Helpdesk';
 (() => {
  const body = document.getElementById('itemRows');
  const add = document.getElementById('addItem');
- function renumber(){ [...body.querySelectorAll('tr')].forEach((tr,i)=>tr.querySelector('.row-number').textContent=i+1); }
+ const grandTotal = document.getElementById('grandTotal');
+ const money = value => Number(value || 0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+ function recalculate(){
+  let total = 0;
+  body.querySelectorAll('tr').forEach(row => {
+   const qty = Math.max(0, Number(row.querySelector('.quantity-input')?.value || 0));
+   const price = Math.max(0, Number(row.querySelector('.unit-price-input')?.value || 0));
+   const amount = qty * price; total += amount;
+   row.querySelector('.item-amount').textContent = money(amount);
+  });
+  grandTotal.textContent = '₱' + money(total);
+ }
+ function renumber(){ [...body.querySelectorAll('tr')].forEach((tr,i)=>tr.querySelector('.row-number').textContent=i+1); recalculate(); }
  add.addEventListener('click', () => {
   const row = body.querySelector('tr').cloneNode(true);
   row.querySelectorAll('input,textarea').forEach(el=>el.value='');
+  row.querySelector('.quantity-input').value = '1';
   body.appendChild(row); renumber();
  });
  body.addEventListener('click', e => {
@@ -412,9 +455,12 @@ $portalLabel = 'MIS Helpdesk';
   if(!btn) return;
   if(body.querySelectorAll('tr').length===1){
    body.querySelectorAll('input,textarea').forEach(el=>el.value='');
+   body.querySelector('.quantity-input').value = '1';
   } else { btn.closest('tr').remove(); }
   renumber();
  });
+ body.addEventListener('input', e => { if(e.target.matches('.quantity-input, .unit-price-input')) recalculate(); });
+ recalculate();
 })();
 </script>
 <?php require __DIR__ . '/../includes/footer.php'; ?>
