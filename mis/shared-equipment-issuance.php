@@ -3,10 +3,22 @@
 session_start();
 date_default_timezone_set('Asia/Manila');
 
-if (!isset($_SESSION['user_id'])) {
+if (empty($_SESSION['user_id'])) {
     header('Location: ../login.php');
     exit;
 }
+
+// Allow only authenticated MIS and Shared Service roles on this page.
+// Shared Service users can view and create issuance records for all companies.
+$currentRole = strtolower(trim($_SESSION['role'] ?? ''));
+$allowedRoles = ['admin', 'mishead', 'misuser', 'sharedservice'];
+
+if (!in_array($currentRole, $allowedRoles, true)) {
+    http_response_code(403);
+    exit('Access denied. You are not authorized to access Equipment Issuance.');
+}
+
+$isSharedService = ($currentRole === 'sharedservice');
 
 require_once __DIR__ . '/../DB_connection.php';
 if (!isset($conn) || !($conn instanceof PDO)) {
@@ -253,7 +265,7 @@ if ($records) {
     }
 }
 
-$layoutRole = 'user';
+$layoutRole = $isSharedService ? 'sharedservice' : ($currentRole === 'admin' || $currentRole === 'mishead' ? 'admin' : 'user');
 $currentPage = 'shared-equipment-issuance';
 $portalLabel = 'MIS Helpdesk';
 ?>

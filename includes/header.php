@@ -1,7 +1,49 @@
 <?php
+// Ensure the session is available when this shared header is included.
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
+$userId = (int)($_SESSION['user_id'] ?? 0);
 $userName = $userName ?? ($_SESSION['full_name'] ?? $_SESSION['name'] ?? 'MIS User');
+
+// Prefer the actual position saved in the users table.
+// This keeps the header dynamic for Shared Service and IT accounts.
+$dbPosition = '';
+
+if ($userId > 0 && isset($conn) && $conn instanceof PDO) {
+    try {
+        $positionStmt = $conn->prepare(
+            "SELECT position FROM users WHERE user_id = :user_id LIMIT 1"
+        );
+        $positionStmt->execute(['user_id' => $userId]);
+        $dbPosition = trim((string)($positionStmt->fetchColumn() ?: ''));
+    } catch (Throwable $e) {
+        error_log('Header position lookup error: ' . $e->getMessage());
+    }
+}
+
+// Use database position first, then any page-provided label,
+// then a role-based fallback.
+$roleLabel = $dbPosition !== ''
+    ? $dbPosition
+    : trim((string)($roleLabel ?? ''));
+
+if ($roleLabel === '') {
+    $role = strtolower(trim($_SESSION['role'] ?? ''));
+
+    $roleLabels = [
+        'admin' => 'Administrator',
+        'mishead' => 'MIS Head',
+        'misuser' => 'MIS Associate',
+        'sharedservice' => 'SS Admin Associate',
+        'employee' => 'Employee'
+    ];
+
+    $roleLabel = $roleLabels[$role] ?? 'MIS USER';
+}
+
 $initials = strtoupper(mb_substr((string)$userName, 0, 1));
-$roleLabel = $roleLabel ?? 'MIS USER';
 ?>
 <header class="topbar">
  <button class="menu-toggle" id="menuToggle" type="button" aria-label="Toggle navigation">☰</button>

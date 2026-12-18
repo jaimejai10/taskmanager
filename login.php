@@ -7,12 +7,20 @@ if (!empty($_SESSION['user_id'])) {
 
     $role = strtolower(trim($_SESSION['role'] ?? ''));
 
-    if ($role === 'mishead') {
+    if ($role === 'admin') {
+        header("Location: mis/admin-dashboard.php");
+        exit;
+
+    } elseif ($role === 'mishead') {
         header("Location: mis/user-dashboard.php");
         exit;
 
     } elseif ($role === 'misuser') {
         header("Location: mis/user-dashboard.php");
+        exit;
+
+    } elseif ($role === 'sharedservice') {
+        header("Location: mis/shared-equipment-issuance.php");
         exit;
 
     } else {
@@ -25,6 +33,7 @@ if (!empty($_SESSION['user_id'])) {
     }
 }
 
+// Generate CSRF token.
 if (empty($_SESSION['login_csrf'])) {
     $_SESSION['login_csrf'] = bin2hex(random_bytes(32));
 }
@@ -32,12 +41,15 @@ if (empty($_SESSION['login_csrf'])) {
 $error = $_SESSION['login_error'] ?? '';
 unset($_SESSION['login_error']);
 ?>
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <title>Login | MIS Helpdesk</title>
+
     <link rel="stylesheet" href="css/style.css">
 
     <style>
@@ -104,22 +116,31 @@ unset($_SESSION['login_error']);
         }
     </style>
 </head>
+
 <body>
 
 <header class="topbar">
     <div class="topbar-inner">
+
         <div class="logo">🖥️</div>
+
         <div class="header-content">
             <h1>MIS Request</h1>
             <p>IT Helpdesk Request Form</p>
         </div>
 
         <div class="nav-menu">
-            <button class="nav-toggle" type="button"
-                    aria-label="Open navigation menu"
-                    aria-expanded="false"
-                    aria-controls="main-navigation">
-                <span></span><span></span><span></span>
+
+            <button
+                class="nav-toggle"
+                type="button"
+                aria-label="Open navigation menu"
+                aria-expanded="false"
+                aria-controls="main-navigation">
+
+                <span></span>
+                <span></span>
+                <span></span>
             </button>
 
             <nav class="nav-dropdown" id="main-navigation">
@@ -127,11 +148,13 @@ unset($_SESSION['login_error']);
                 <a href="track-request.php">🔎 Track Request</a>
                 <a href="login.php" aria-current="page">🔐 Login</a>
             </nav>
+
         </div>
     </div>
 </header>
 
 <main class="container login-container">
+
     <section class="login-card">
 
         <div class="login-heading">
@@ -151,10 +174,15 @@ unset($_SESSION['login_error']);
             <input
                 type="hidden"
                 name="csrf_token"
-                value="<?= htmlspecialchars($_SESSION['login_csrf'], ENT_QUOTES, 'UTF-8') ?>">
+                value="<?= htmlspecialchars(
+                    $_SESSION['login_csrf'],
+                    ENT_QUOTES,
+                    'UTF-8'
+                ) ?>">
 
             <div class="field">
                 <label for="username">Username</label>
+
                 <input
                     type="text"
                     name="username"
@@ -167,6 +195,7 @@ unset($_SESSION['login_error']);
 
             <div class="field">
                 <label for="password">Password</label>
+
                 <input
                     type="password"
                     name="password"
@@ -191,20 +220,25 @@ unset($_SESSION['login_error']);
     <footer class="footer">
         MIS IT Helpdesk · Authorized users only.
     </footer>
-</main>
 
+</main>
 
 <script>
 (function () {
+
     const menu = document.querySelector('.nav-menu');
+
     if (!menu) return;
 
     const toggle = menu.querySelector('.nav-toggle');
     const dropdown = menu.querySelector('.nav-dropdown');
 
     toggle.addEventListener('click', function () {
+
         const isOpen = dropdown.classList.toggle('open');
+
         toggle.setAttribute('aria-expanded', String(isOpen));
+
         toggle.setAttribute(
             'aria-label',
             isOpen ? 'Close navigation menu' : 'Open navigation menu'
@@ -212,20 +246,35 @@ unset($_SESSION['login_error']);
     });
 
     document.addEventListener('click', function (event) {
+
         if (!menu.contains(event.target)) {
+
             dropdown.classList.remove('open');
+
             toggle.setAttribute('aria-expanded', 'false');
-            toggle.setAttribute('aria-label', 'Open navigation menu');
+
+            toggle.setAttribute(
+                'aria-label',
+                'Open navigation menu'
+            );
         }
     });
 
     document.addEventListener('keydown', function (event) {
+
         if (event.key === 'Escape') {
+
             dropdown.classList.remove('open');
+
             toggle.setAttribute('aria-expanded', 'false');
-            toggle.setAttribute('aria-label', 'Open navigation menu');
+
+            toggle.setAttribute(
+                'aria-label',
+                'Open navigation menu'
+            );
         }
     });
+
 })();
 </script>
 
