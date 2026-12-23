@@ -5,6 +5,10 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 
 $userId = (int)($_SESSION['user_id'] ?? 0);
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+$notificationCsrf = (string)$_SESSION['csrf_token'];
 $userName = $userName ?? ($_SESSION['full_name'] ?? $_SESSION['name'] ?? 'MIS User');
 
 // Prefer the actual position saved in the users table.
@@ -57,7 +61,7 @@ $initials = strtoupper(mb_substr((string)$userName, 0, 1));
           data-bs-toggle="modal" data-bs-target="#notifications"
           aria-label="Open notifications" title="Notifications">
    <i class="bi bi-bell"></i>
-   <span class="notification-dot" aria-hidden="true"></span>
+   <span id="notificationCount" class="notification-count d-none" aria-live="polite" aria-label="Unread notifications">0</span>
   </button>
 
   <a class="profile-area" href="/account/my-account.php" aria-label="Open account profile" title="My Account">
@@ -71,19 +75,24 @@ $initials = strtoupper(mb_substr((string)$userName, 0, 1));
  </div>
 </header>
 
-<!-- Shared notification popup: available to both Admin and User dashboards -->
+<!-- Shared live notification popup -->
 <div class="modal fade" id="notifications" tabindex="-1" aria-labelledby="notificationsLabel" aria-hidden="true">
- <div class="modal-dialog modal-dialog-centered">
+ <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
   <div class="modal-content">
    <div class="modal-header">
-    <h5 class="modal-title" id="notificationsLabel"><i class="bi bi-bell me-2"></i>Notifications</h5>
+    <div>
+     <h5 class="modal-title" id="notificationsLabel"><i class="bi bi-bell me-2"></i>Notifications</h5>
+     <small class="text-white-50" id="notificationSubtitle">Your latest updates</small>
+    </div>
     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
    </div>
-   <div class="modal-body">
-    <div class="text-center py-4 text-secondary">
-     <i class="bi bi-bell-slash fs-2 d-block mb-2"></i>
-     <strong class="d-block mb-1">No notifications yet</strong>
-     <small>Your notifications will appear here.</small>
+   <div class="modal-body p-0">
+    <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom bg-light">
+     <small class="text-secondary" id="notificationUnreadLabel">Loading notifications...</small>
+     <button type="button" class="btn btn-sm btn-link text-decoration-none p-0" id="markAllNotificationsRead">Mark all as read</button>
+    </div>
+    <div id="notificationList" class="notification-list" aria-live="polite">
+     <div class="text-center py-4 text-secondary"><span class="spinner-border spinner-border-sm me-2"></span>Loading...</div>
     </div>
    </div>
   </div>
@@ -395,3 +404,111 @@ $initials = strtoupper(mb_substr((string)$userName, 0, 1));
  .app-shell>.main-area>.topbar .profile-chevron{display:none!important}
 }
 </style>
+
+<style>
+.notification-count{position:absolute;right:-5px;top:-6px;min-width:19px;height:19px;padding:0 5px;border-radius:12px;background:#dc2626;color:#fff;font-size:10px;font-weight:800;line-height:19px;text-align:center;border:2px solid #fff}
+.notification-list{max-height: min(62vh,560px);overflow-y:auto}
+.notification-item{display:flex;gap:11px;padding:14px 16px;border-bottom:1px solid #edf1f6;color:#1e293b;text-decoration:none;background:#fff}
+.notification-item:hover{background:#f7faff;color:#1e293b}
+.notification-item.unread{background:#f0f6ff}
+.notification-item .notification-symbol{width:34px;height:34px;flex:0 0 34px;border-radius:10px;background:#e7f0ff;color:#1d4ed8;display:grid;place-items:center;font-size:16px}
+.notification-item .notification-copy{min-width:0;flex:1}
+.notification-item .notification-copy strong{display:block;font-size:13px;margin-bottom:3px}
+.notification-item .notification-copy span{display:block;font-size:12px;color:#64748b;line-height:1.4;overflow-wrap:anywhere}
+.notification-item .notification-copy small{display:block;font-size:10px;color:#94a3b8;margin-top:6px}
+.notification-empty{padding:34px 18px;text-align:center;color:#64748b}
+</style>
+<script>
+(() => {
+ const apiUrl = new URL('../action/notifications.php', window.location.href).toString();
+ const csrfToken = <?= json_encode($notificationCsrf) ?>;
+ const badge = document.getElementById('notificationCount');
+ const list = document.getElementById('notificationList');
+ const unreadLabel = document.getElementById('notificationUnreadLabel');
+ const markAllButton = document.getElementById('markAllNotificationsRead');
+ const modal = document.getElementById('notifications');
+ if (!badge || !list || !modal) return;
+ const escapeText = value => String(value ?? '');
+ const formatDate = value => {
+   if (!value) return '';
+   const date = new Date(String(value).replace(' ', 'T'));
+   return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString();
+ };
+ function updateBadge(count) {
+   const n = Math.max(0, Number(count) || 0);
+   badge.textContent = n > 99 ? '99+' : String(n);
+   badge.classList.toggle('d-none', n === 0);
+   unreadLabel.textContent = n ? `${n} unread notification${n === 1 ? '' : 's'}` : 'You are all caught up';
+ }
+ function render(items) {
+   if (!Array.isArray(items) || items.length === 0) {
+     list.innerHTML = '<div class="notification-empty"><i class="bi bi-bell-slash fs-2 d-block mb-2"></i><strong>No notifications yet</strong><div class="small mt-1">Your notifications will appear here.</div></div>';
+     return;
+   }
+   list.replaceChildren();
+   items.forEach(item => {
+     const a = document.createElement('a');
+     a.className = 'notification-item' + (Number(item.is_read) === 0 ? ' unread' : '');
+     a.href = item.link || '#';
+     const symbol = document.createElement('span');
+     symbol.className = 'notification-symbol';
+     const icon = document.createElement('i');
+     icon.className = 'bi bi-bell';
+     symbol.appendChild(icon);
+     const copy = document.createElement('span');
+     copy.className = 'notification-copy';
+     const title = document.createElement('strong');
+     title.textContent = escapeText(item.title || item.notification_type || 'Notification');
+     const message = document.createElement('span');
+     message.textContent = escapeText(item.message);
+     const date = document.createElement('small');
+     date.textContent = formatDate(item.created_at);
+     copy.append(title, message, date);
+     a.append(symbol, copy);
+     a.addEventListener('click', async event => {
+       if (!item.link) event.preventDefault();
+       if (Number(item.is_read) === 0) {
+         event.preventDefault();
+         try {
+           await postAction('mark_read', { notification_id: item.notification_id });
+           await loadNotifications();
+           if (item.link) window.location.href = item.link;
+         } catch (error) { console.error(error); }
+       }
+     });
+     list.appendChild(a);
+   });
+ }
+ async function loadNotifications() {
+   try {
+     const response = await fetch(apiUrl, { credentials: 'same-origin', cache: 'no-store', headers: {'X-Requested-With':'XMLHttpRequest'} });
+     const data = await response.json();
+     if (!response.ok || !data.ok) throw new Error(data.message || 'Unable to load notifications.');
+     updateBadge(data.unread_count);
+     render(data.notifications);
+   } catch (error) {
+     list.innerHTML = '<div class="notification-empty">Unable to load notifications. Please try again.</div>';
+     console.error('Notification loading failed:', error);
+   }
+ }
+ async function postAction(action, extra = {}) {
+   const body = new FormData();
+   body.append('action', action);
+   body.append('csrf_token', csrfToken);
+   Object.entries(extra).forEach(([key, value]) => body.append(key, value));
+   const response = await fetch(apiUrl, { method:'POST', body, credentials:'same-origin', headers:{'X-Requested-With':'XMLHttpRequest'} });
+   const data = await response.json();
+   if (!response.ok || !data.ok) throw new Error(data.message || 'Notification action failed.');
+   return data;
+ }
+ modal.addEventListener('show.bs.modal', loadNotifications);
+ markAllButton?.addEventListener('click', async () => {
+   markAllButton.disabled = true;
+   try { await postAction('mark_all_read'); await loadNotifications(); }
+   catch (error) { alert(error.message); }
+   finally { markAllButton.disabled = false; }
+ });
+ loadNotifications();
+ window.setInterval(() => { if (document.visibilityState === 'visible') loadNotifications(); }, 30000);
+})();
+</script>

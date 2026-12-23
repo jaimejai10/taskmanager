@@ -9,6 +9,7 @@ if (!isset($_SESSION['user_id'])) {
     exit;
 }
 require_once __DIR__ . '/../DB_connection.php'; // Must define PDO variable: $conn
+require_once __DIR__ . '/../includes/notifications.php';
 
 if (!isset($conn) || !($conn instanceof PDO)) {
     exit('DB_connection.php must provide a PDO connection named $conn.');
@@ -142,6 +143,16 @@ try {
             if ($accept->rowCount() !== 1) {
                 reply(false, 'This task is no longer pending. Another technician may already have accepted it. Refresh the dashboard.', 409);
             }
+
+            // In-app update to MIS Head only. Acceptance intentionally sends no SMS.
+            $taskTitle = $fields['title']
+                ? (string)$conn->query("SELECT `{$fields['title']}` FROM tasks WHERE task_id = " . (int)$taskId)->fetchColumn()
+                : 'MIS Service Request';
+            notify_users_by_role(
+                $conn, ['mishead'], $taskId, 'task_accepted', 'Task Accepted',
+                $userName . ' accepted task ' . $taskTitle . '.',
+                '../mis/user-dashboard.php', 'task:' . $taskId . ':accepted:' . $userId
+            );
             reply(true, 'Task accepted and assigned to you. Status changed to In Progress.');
         }
 
@@ -289,6 +300,16 @@ try {
                 }
             }
 
+            if ($up->rowCount() === 1) {
+                $taskTitle = $fields['title']
+                    ? (string)$conn->query("SELECT `{$fields['title']}` FROM tasks WHERE task_id = " . (int)$taskId)->fetchColumn()
+                    : 'MIS Service Request';
+                notify_users_by_role(
+                    $conn, ['mishead'], $taskId, 'status_updated', 'Task Status Updated',
+                    $userName . ' updated ' . $taskTitle . ' to ' . $status . '.',
+                    '../mis/user-dashboard.php', 'task:' . $taskId . ':status:' . strtolower(str_replace(' ', '_', $status)) . ':' . date('YmdHis')
+                );
+            }
             reply(true, 'Task updated successfully.');
         }
 
@@ -369,6 +390,19 @@ try {
             if ($up->rowCount() !== 1) {
                 reply(false, 'The task assignment changed before it could be saved. Refresh the dashboard and try again.', 409);
             }
+
+            // In-app notification to the new assignee and MIS Head after confirmed transfer.
+            $taskTitleForNotice = trim((string)($taskDetails['task_title'] ?? 'MIS Service Request'));
+            notify_user(
+                $conn, $target, $taskId, 'task_reassigned', 'Task Assigned to You',
+                'The task ' . $taskTitleForNotice . ' has been assigned to you.',
+                '../mis/user-dashboard.php', 'task:' . $taskId . ':reassigned:' . $target . ':' . date('YmdHis')
+            );
+            notify_users_by_role(
+                $conn, ['mishead'], $taskId, 'task_reassigned', 'Task Reassigned',
+                'Task ' . $taskTitleForNotice . ' was reassigned to ' . ($taskDetails['new_assigned_name'] ?: 'an MIS user') . '.',
+                '../mis/user-dashboard.php', 'task:' . $taskId . ':reassigned_head:' . $target . ':' . date('YmdHis')
+            );
 
             // Notify the requester only after a confirmed transfer.
             // Accepting a task intentionally has no SMS notification.

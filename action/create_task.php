@@ -10,6 +10,7 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
 }
 
 require_once __DIR__ . "/../DB_connection.php";
+require_once dirname(__DIR__) . "/includes/notifications.php";
 
 
 // ========================================
@@ -479,6 +480,23 @@ try {
             "Task insertion did not create a row."
         );
     }
+
+    $newTaskId = (int) $conn->lastInsertId();
+    $taskLink = '../mis/user-dashboard.php';
+    $taskMessage = "A new MIS request (SR No: {$report_id}) has been submitted: {$title}.";
+
+    // Notify MIS Head and MIS technicians in-app. INSERT IGNORE + event_key
+    // prevents duplicate entries for the same user and task event.
+    notify_users_by_role(
+        $conn,
+        ['mishead', 'misuser'],
+        $newTaskId,
+        'new_task',
+        'New MIS Request',
+        $taskMessage,
+        $taskLink,
+        'task:' . $newTaskId . ':created'
+    );
 
     // ------------------------------------
     // COMMIT DATABASE TRANSACTION
